@@ -1,0 +1,88 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Модель пользователей (клиенты и администраторы)
+model User {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  name          String
+  passwordHash  String
+  role          Role           @default(USER) // Роли: USER или ADMIN
+  rentals       BookRental[]   @relation("UserRentals")
+  createdAt     DateTime       @default(now())
+}
+
+// Перечисление ролей
+enum Role {
+  USER
+  ADMIN
+}
+
+// Авторы книг
+model Author {
+  id        Int      @id @default(autoincrement())
+  name      String
+  bio       String?
+  books     Book[]   @relation("AuthorBooks")
+}
+
+// Жанры литературы
+model Genre {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  books     Book[]   @relation("GenreBooks")
+}
+
+// Книги
+model Book {
+  id          Int            @id @default(autoincrement())
+  title       String
+  description String?
+  publishedYear Int?
+  authorId    Int
+  author      Author         @relation("AuthorBooks", fields: [authorId], references: [id], onDelete: Cascade)
+  genreId     Int
+  genre       Genre          @relation("GenreBooks", fields: [genreId], references: [id], onDelete: Cascade)
+  instances   BookInstance[] @relation("BookInstances")
+}
+
+// Экземпляры книг в библиотеке (физические копии)
+model BookInstance {
+  id          Int          @id @default(autoincrement())
+  inventoryNo String       @unique
+  status      BookStatus   @default(AVAILABLE)
+  bookId      Int
+  book        Book         @relation("BookInstances", fields: [bookId], references: [id], onDelete: Cascade)
+  rentals     BookRental[] @relation("InstanceRentals")
+}
+
+// Статусы экземпляра книги
+enum RoleStatus { // или просто Status
+  AVAILABLE
+  ISSUED
+  MAINTENANCE
+}
+
+enum BookStatus {
+  AVAILABLE
+  BORROWED
+  LOST
+}
+
+// История выдачи книг пользователям (связь многие-к-многим с дополнительными полями)
+model BookRental {
+  id             Int          @id @default(autoincrement())
+  userId         Int
+  user           User         @relation("UserRentals", fields: [userId], references: [id], onDelete: Cascade)
+  bookInstanceId Int
+  bookInstance   BookInstance @relation("InstanceRentals", fields: [bookInstanceId], references: [id], onDelete: Cascade)
+  rentedAt       DateTime     @default(now())
+  dueDate        DateTime
+  returnedAt     DateTime?
+}
